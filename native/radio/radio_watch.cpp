@@ -5,6 +5,7 @@
 // blocks, the live SNR) is radio.cpp's, but for a bank's path unpacked whole (unpack, path_b: here with the unpacking
 // they share), which the debug recording asks for in either; HDZero's half is radio_hdz.cpp.
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <vector>
@@ -119,6 +120,43 @@ void Radio::watch_gain(const Bank &b, const LevelReading::Looked &a, const Level
             db < before ? "is at the receiver's ceiling" : "has room for more", _gain.size());
 }
 
+// A bank that was still going out when the ADC came back to it comes, two banks later, with stretches at its start
+// that the ADC's samples never reached: the samples of the bank two before, again (found in HDZero's watch, where it
+// is MEASURED at 1.8 % of the banks; the same stream and DMA here). They are zeroed: a repeated stretch is a picture
+// line's worth of the wrong signal, and a hole is less wrong than that. A word is old when it is the one of the bank
+// two before (both antennas in it): noise never repeats. KP_ANALOG_STALE=0 leaves them.
+void Radio::blank_stale(Bank &b) {
+  static const bool on = [] {
+    const char *e = std::getenv("KP_ANALOG_STALE");
+    return !e || std::atoi(e) != 0;
+  }();
+  constexpr size_t kLook = 4096, kLeast = 40;  // words from the bank's start; fewer equal ones are chance
+  if (!on || b.data.size() < 8 * kLook) return;
+  std::vector<uint64_t> &was = _stale_start[b.seq & 3];
+  const std::vector<uint64_t> &two = _stale_start[(b.seq - 2) & 3];
+  was.resize(kLook);
+  std::memcpy(was.data(), b.data.data(), 8 * kLook);  // (as the chip's buffer holds it: kept before any blanking)
+  _stale_seq[b.seq & 3] = b.seq;
+  if (_stale_seq[(b.seq - 2) & 3] == b.seq - 2 && two.size() == kLook) {
+    size_t equal = 0;
+    for (size_t i = 0; i < kLook; i++) {
+      uint64_t w;
+      std::memcpy(&w, b.data.data() + 8 * i, 8);
+      equal += w == two[i];
+    }
+    if (equal >= kLeast) {
+      const uint64_t zero = 0;
+      for (size_t i = 0; i < kLook; i++) {
+        uint64_t w;
+        std::memcpy(&w, b.data.data() + 8 * i, 8);
+        if (w == two[i]) std::memcpy(b.data.data() + 8 * i, &zero, 8);
+      }
+      if (++_stale_banks % 512 == 0)
+        KP_LOGI("radio: analog %llu banks with old samples blanked", static_cast<unsigned long long>(_stale_banks));
+    }
+  }
+}
+
 // One bank of a watch: both antennas' samples in, a block of discriminator output on to the decode thread.
 void Radio::handle_watch(Bank &b) {
   double req;
@@ -148,6 +186,7 @@ void Radio::handle_watch(Bank &b) {
   // The stream for the discriminator, into _iq. What reads a path as it came in, or changes it ahead of the
   // combiner, has the paths laid out whole first: the live SNR's spectrum while one is being taken, a recording,
   // the repair. The rest of the time the combiner takes both paths from the bank's words itself.
+  blank_stale(b);
   const bool repair = _repair.wanted(b.shift_hz);
   if (both_paths() && !repair && !snr_due(t) && !_rec.wanted())
     watch_from_words(b, t);

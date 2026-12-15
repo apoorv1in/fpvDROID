@@ -24,7 +24,7 @@ one of TP-Link's Archer T4U v3, T3U and T3U Plus. The two T3U models are unteste
 fpvDROID has been tested on a Pixel 8 Pro, a Pixel 7a and an LG G7+. The adapter takes the phone's USB-C port, so the
 phone cannot charge by cable while you watch.
 
-It shows analog video and HDZero. HDZero support is new: it is kepyur's decoder, and in fpvDROID it has so far been
+It shows analog video, HDZero and fpvOS (a BETAFPV P1 Air, with no goggles). HDZero support is new: it is kepyur's decoder, and in fpvDROID it has so far been
 tried on one phone (a Pixel 8 Pro) with a real VTX. DJI and Walksnail signals appear on the Spectrum tab, but the app
 cannot decode them.
 
@@ -100,6 +100,21 @@ The app remembers your channel for next time.
 - The decoder is kepyur's, which runs on five threads and needs a fast phone: the app says so if it cannot keep up.
 - On the Spectrum tab, tapping a signal recognised as HDZero, or an HDZero channel with HDZero's channels marked,
   watches it.
+
+### fpvOS
+
+- Set System on the Channel tab to fpvOS to watch a BETAFPV P1 Air (an fpvOS air unit, AR8030 radio) with the
+  adapter alone: no goggles. The adapter listens to the air unit's video, and also sends the replies the goggles
+  would. The tab then shows fpvOS's channels. Find it looks on every channel, and Bind air unit pairs a new one.
+- The picture is H.265 at 5 MHz, and at 10 MHz on CH11 alone. Link width also offers 20 MHz, as a setting only:
+  the app cannot receive a 20 MHz link yet.
+- The air unit's settings are on the same tab, each with Keep (leave it as the air unit has it): its power
+  (25 to 200 mW), standby while disarmed (low power until armed), and video share (low delay, or more picture).
+  The app builds these commands itself, from a code worked out from recordings of the real goggles, and sends them
+  as a Wi-Fi frame: the adapter's own transmitter is made to produce the goggles' reply. A power change goes via
+  100 mW first, and the air unit's own log confirms each one. Joining and binding still play recorded replies.
+- Tested so far on a Samsung S25 Ultra with a TP-Link Archer T3U Plus and a BETAFPV P1 Air. HDZero and analog
+  are unchanged by it.
 
 ### View
 

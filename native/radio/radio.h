@@ -217,6 +217,10 @@ private:
   void measure_snr(const std::vector<cf> &iq, double fs, double shift_hz, int64_t t_ms);
   void note_combiner(double fs, int64_t t_ms);
   void demod_for_decoder(bool gap, double t_sampled);
+  void blank_stale(Bank &b);
+  std::vector<uint64_t> _stale_start[4];  // the starts of the last banks' words, as received, and their numbers
+  uint64_t _stale_seq[4] = {};
+  uint64_t _stale_banks = 0;
 
   // the steps of a scan or a sweep (_steps), each a retune
   void start_steps(std::vector<double> plan);
