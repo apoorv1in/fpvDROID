@@ -116,6 +116,8 @@ The app remembers your channel for next time.
 - Tested so far on a Samsung S25 Ultra with a TP-Link Archer T3U Plus and a BETAFPV P1 Air. HDZero and analog
   are unchanged by it.
 
+![One adapter both receives the air unit's video and sends the replies back: the downlink lane (radio bursts, raw samples, decoder) and the uplink lane (reply builder, Wi-Fi frame, radio)](docs/images/adapter-two-way.png)
+
 ![The fpvOS channels on the Channel tab, with Find it and Bind air unit](docs/images/fpvos-channel.png)
 
 ![The air unit's settings: link width, power, standby and video share](docs/images/fpvos-settings.png)
