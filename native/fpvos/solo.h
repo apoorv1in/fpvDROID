@@ -436,12 +436,26 @@ private:
     s.open(o);
     Reg &r = s.reg();
     const auto set_up = [&] {  // (again after a change of channel)
-      // The adapter at its rated most, 20 dBm (100 mW): weaker, the air unit stops hearing the ground long before the
-      // ground loses its picture. Its own calibrated level for the replies' rate, or step 40 of 63 where that is lower
-      // (half a dB a step, about 2 x dBm, Realtek's scale: not measured here). Above that the amplifier distorts.
+      // The replies go out at the power the air unit sends at, up to the adapter's rated most, 20 dBm (100 mW): 25 mW
+      // to it, 25 mW back; 200 mW to it, 100 mW back. Weaker, the air unit stops hearing the ground long before the
+      // ground loses its picture. The power is the one asked for (0: as it is: the one it reports, else 100), taken up
+      // when the radio is set up (a start, a change of channel). A step is half a dB, about 2 x dBm (Realtek's scale:
+      // NOT MEASURED here, so the mW are as good as that), 40 of 63 at most: above it the amplifier distorts.
       s.radio()->SetTxPowerIndexOverride(-1);
       _calibrated = s.radio()->GetTxPowerState().mcs7_index;
-      if (_calibrated < 40) s.radio()->SetTxPowerIndexOverride(40);
+      int air_mw = _set_power;
+      if (air_mw <= 0) {
+        ar8030::AirReport a;
+        {
+          std::lock_guard<std::mutex> l(_air_m);
+          a = _air.air();
+        }
+        air_mw = a.count && a.power > 0 ? a.power : 100;
+      }
+      const int tx_mw = std::max(1, std::min(air_mw, 100));
+      const int step = std::max(4, std::min(40, static_cast<int>(std::lround(20.0 * std::log10(double(tx_mw))))));
+      s.radio()->SetTxPowerIndexOverride(step);
+      KP_LOGI("fpvos: replies at power step %d (about %d mW) for an air unit at %d mW", step, tx_mw, air_mw);
       // (A test: the replies' power step by hand, FPVOS_TXSTEP=n in the "env" extra of the launch, to see whether the
       // receiver's stalls in the replies' time (MEASURED: the damaged banks lie in a 1.6..2 ms window of each cycle) go
       // with the transmit power.)
